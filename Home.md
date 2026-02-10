@@ -41,14 +41,14 @@ Detailed pages that describe internals, data structures, and formats.
 
 ## Repo layout (high level)
 
-- src/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/src)): core Rust library (schema, packet types, serialization, router/relay).
-- sedsprintf_macros/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/sedsprintf_macros)): proc-macros that generate schema constants.
-- telemetry_config.json ([source](/rylan-meilutis/sedsprintf_rs/-/blob/main/telemetry_config.json)): schema source of truth (endpoints + data types).
-- build.rs ([source](/rylan-meilutis/sedsprintf_rs/-/blob/main/build.rs)): generates C header and Python .pyi from the schema.
-- C-Headers/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/C-Headers)): generated C header (`sedsprintf.h`).
-- python-files/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/python-files)): Python package assets and generated .pyi.
-- c-example-code/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/c-example-code)) and
-  python-example/ ([source](/rylan-meilutis/sedsprintf_rs/-/tree/main/python-example)): runnable examples.
+- src/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/src)): core Rust library (schema, packet types, serialization, router/relay).
+- sedsprintf_macros/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/sedsprintf_macros)): proc-macros that generate schema constants.
+- telemetry_config.json ([source](/rylan-meilutis/sedsprintf_rs/blob/main/telemetry_config.json)): schema source of truth (endpoints + data types).
+- build.rs ([source](/rylan-meilutis/sedsprintf_rs/blob/main/build.rs)): generates C header and Python .pyi from the schema.
+- C-Headers/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/C-Headers)): generated C header (`sedsprintf.h`).
+- python-files/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/python-files)): Python package assets and generated .pyi.
+- c-example-code/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/c-example-code)) and
+  python-example/ ([source](/rylan-meilutis/sedsprintf_rs/tree/main/python-example)): runnable examples.
 
 ## Data flow at a glance
 
@@ -67,6 +67,6 @@ Core ideas:
 
 - Telemetry packets carry a schema-defined type, endpoints, sender name, and payload.
 - Routers deliver packets to local endpoints and optionally relay them outward.
-- The schema (DataType/DataEndpoint) is generated from telemetry_config.json ([source](/rylan-meilutis/sedsprintf_rs/-/blob/main/telemetry_config.json)).
+- The schema (DataType/DataEndpoint) is generated from telemetry_config.json ([source](/rylan-meilutis/sedsprintf_rs/blob/main/telemetry_config.json)).
 
 If you want an implementation-level tour, go to [technical/Architecture](technical/Architecture).
