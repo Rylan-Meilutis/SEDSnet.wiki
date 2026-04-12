@@ -62,6 +62,12 @@ fn main() -> TelemetryResult<()> {
 On `std` builds, `Router::new(...)` uses an internal monotonic clock. If you need a custom
 monotonic source for tests, simulation, or `no_std`, use `Router::new_with_clock(...)`.
 
+Reserved internal endpoints:
+
+- Do not register `EndpointHandler`s for `DataEndpoint::Discovery`.
+- Do not register `EndpointHandler`s for `DataEndpoint::TimeSync` when the `timesync` feature is enabled.
+- Those endpoints are reserved for the router's built-in discovery and time-sync control traffic.
+
 `RouterMode` now seeds the default forwarding policy:
 
 - `Sink`: local TX still uses registered sides, but packets received through RX APIs do not relay
@@ -80,6 +86,7 @@ let side_c = router.add_side_serialized("C", tx_c);
 router.set_route(None, side_b, false)?;          // local TX does not go to B
 router.set_route(Some(side_a), side_b, true)?;   // allow A -> B
 router.set_route(Some(side_b), side_a, false)?;  // block B -> A
+router.set_typed_route(None, DataType::GpsData, side_c, true)?; // GPS data only goes to C
 router.set_side_egress_enabled(side_c, false)?;  // C is ingress-only
 ```
 
@@ -96,11 +103,50 @@ let side_b = relay.add_side_packet("B", tx_b);
 let side_c = relay.add_side_packet("C", tx_c);
 
 relay.set_route(Some(side_b), side_a, false)?;  // block B -> A
+relay.set_typed_route(Some(side_a), DataType::GpsData, side_c, true)?; // A's GPS data only goes to C
 relay.set_side_egress_enabled(side_c, false)?;  // C only ingresses
 ```
 
 Both `Router` and `Relay` also support `remove_side(side_id)` while preserving the remaining side
 IDs.
+
+One common pattern is a dedicated command network where two links both reach the same remote
+destination, but you do not want weighted or failover selection. In that case, keep the default
+`Fanout` mode and use typed routes as a manual allowlist:
+
+```rust
+use sedsprintf_rs::config::{DataEndpoint, DataType};
+use sedsprintf_rs::telemetry_packet::Packet;
+
+let telemetry = router.add_side_packet("TELEMETRY", tx_telemetry);
+let command_a = router.add_side_packet("COMMAND_A", tx_command_a);
+let command_b = router.add_side_packet("COMMAND_B", tx_command_b);
+
+router.set_route(None, command_a, false)?; // ordinary traffic stays off command links
+router.set_route(None, command_b, false)?;
+
+router.set_typed_route(None, DataType::MessageData, command_a, true)?;
+router.set_typed_route(None, DataType::MessageData, command_b, true)?;
+
+router.tx(Packet::from_f32_slice(
+    DataType::GpsData,
+    &[1.0, 2.0, 3.0],
+    &[DataEndpoint::Radio],
+    1,
+)?)?; // goes to TELEMETRY only
+
+router.tx(Packet::from_str_slice(
+    DataType::MessageData,
+    &["ARM PAYLOAD"],
+    &[DataEndpoint::Radio],
+    2,
+)?)?; // goes to COMMAND_A and COMMAND_B
+
+let _ = telemetry;
+```
+
+`MessageData` is just a placeholder here. Replace it with whichever `DataType` your schema uses
+for commands or abort messages.
 
 For multi-path routing, both also support:
 
@@ -191,6 +237,7 @@ Routers use **named sides** (UART/CAN/RADIO/etc.) instead of LinkId. Register si
 When the `timesync` feature is enabled, the schema adds time sync packets and the router maintains
 an internal network clock separate from its monotonic timing source.
 `TIME_SYNC` packets are handled internally and do not dispatch to normal local endpoint handlers.
+`DataEndpoint::TimeSync` is reserved and must not be registered as a user handler.
 See rust-example-code/timesync_example.rs
 ([source](https://github.com/Rylan-Meilutis/sedsprintf_rs/blob/main/rust-example-code/timesync_example.rs))
 for a full example.

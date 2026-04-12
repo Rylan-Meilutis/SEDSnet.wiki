@@ -1,5 +1,47 @@
 # Changelogs
 
+## Version 3.9.1 highlights
+
+- Router-internal control endpoints:
+    - Reserved `DISCOVERY` and `TIME_SYNC` for built-in router control traffic.
+    - `RouterConfig`, `EndpointHandler`, and `seds_router_new(...)` now reject attempts to
+      register user handlers on those endpoints.
+- Queue maintenance reliability:
+    - Nonzero `process_all_queues_with_timeout(...)` budgets are now split between TX and RX so
+      slow TX work cannot starve queued RX discovery processing.
+    - Zero-timeout queue processing still drains both queues completely.
+- Discovery regression coverage:
+    - Added tests proving queued discovery updates the exported route table, queued time-sync
+      discovery sources are learned correctly, and reserved-endpoint registration is rejected in
+      both Rust and the C ABI.
+- Documentation refresh:
+    - Updated Rust and C/C++ usage docs to state that discovery and time sync are router-owned
+      internals rather than user-registerable endpoints.
+- Full
+  changelog: [v3.9.0...v3.9.1](https://github.com/Rylan-Meilutis/sedsprintf_rs/compare/v3.9.0...v3.9.1)
+
+## Version 3.9.0 highlights
+
+- Manual typed-link routing:
+    - Added `set_typed_route(...)` / `clear_typed_route(...)` for both routers and relays.
+    - Typed route rules let one `DataType` use one or many explicitly selected sides for a given
+      local-TX or ingress-side source.
+    - This supports dedicated links for commands, aborts, or other special traffic classes
+      without rebuilding the router or relay.
+- Routing precedence and compatibility:
+    - Typed route rules act as allowlists layered on top of the existing side-level route policy,
+      ingress/egress policy, and discovery/path-selection logic.
+    - Existing routing behavior is unchanged for traffic that does not have a typed route rule.
+- ABI and binding parity:
+    - Added matching Rust, C ABI, and Python APIs for typed routing on both `Router` and `Relay`.
+- Regression coverage and docs:
+    - Added Rust and C ABI tests for typed-route selection, multi-side fanout, fallback after
+      clearing typed rules, and precedence against base route disables.
+    - Updated Rust, Python, C/C++, and technical router documentation to describe typed-route
+      behavior and precedence.
+- Full
+  changelog: [v3.8.0...v3.9.0](https://github.com/Rylan-Meilutis/sedsprintf_rs/compare/v3.8.0...v3.9.0)
+
 ## Version 3.8.0 highlights
 
 - Multi-path traffic steering:
