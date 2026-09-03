@@ -1,5 +1,101 @@
 # Changelogs
 
+## Version 4.0.10 highlights
+
+- Self-healing router compact side transport:
+    - A router receiver drops an unknown-template compact frame without treating the link as failed.
+    - After eight compact frames using one active template, the router sender emits the next frame in full
+      to restore receiver state if the original template frame was lost.
+    - A lossy-link regression verifies that delivery resumes at the periodic full refresh.
+
+## Version 4.0.9 highlights
+
+- Synchronized bounded router template dictionaries:
+    - Router transmit and receive dictionaries both evict the entry with the lowest template hash.
+    - Deterministic eviction prevents the peers from retaining different two-entry dictionaries
+      after several packet shapes cycle over a constrained link.
+
+## Version 4.0.8 highlights
+
+- Allocation-aware discovery routing:
+    - A disabled per-side `DiscoveryTopology` typed route is checked before the detailed router
+      graph is cloned or encoded.
+    - The same side can continue carrying the compact address and endpoint reachability summaries
+      needed for hierarchical routing.
+
+## Version 4.0.7 highlights
+
+- Reliable discovered routing:
+    - Explicit router and relay `Fanout` overrides remain active after discovery rather than
+      reverting to adaptive single-path selection.
+    - Two-sided bridge nodes can forward discovery, network variables, and commands across every
+      intended transport while reliable point-to-point traffic still prefers the best discovered
+      endpoint holder.
+    - Regression tests cover router ingress fanout, relay fanout, network-variable propagation,
+      and reliable command route selection.
+- Complete local releases:
+    - The publishing helper prunes stale artifacts and uploads all Docker-built wheels plus the
+      source distribution as one version-consistent PyPI release.
+
+## Version 4.0.6 highlights
+
+- Predictable embedded queue allocation:
+    - A queue growth multiplier of `1.0` selects fixed-capacity mode and preallocates the queue's
+      configured element capacity.
+    - Fixed-capacity queues do not reallocate as traffic fills them, keeping runtime heap behavior
+      predictable on constrained targets.
+- Leaner embedded discovery:
+    - Immutable embedded routers and relays skip schema advertisement generation when the schema
+      cannot be used by the peer.
+    - Regression coverage verifies fixed queue capacity and omitted schema advertisements.
+
+## Version 4.0.5 highlights
+
+- Embedded memory safety:
+    - Immutable `no_std` routers discard remote discovery schemas without allocating a decoded
+      snapshot that cannot be merged.
+    - Hosted `no_std` validation exercises the behavior with a 128 KiB remote schema packet as
+      part of the normal test route.
+- Allocation and leak regression coverage:
+    - An allocator-instrumented lifecycle test repeatedly churns schemas, packets, routers, relays,
+      queues, sides, and failed schema loads.
+    - Every completed cycle must return live heap allocation counts and bytes to a stable warmed
+      baseline, while transient heap use remains bounded.
+    - Single-byte JSON reader coverage validates schema streaming below the 512-byte default buffer.
+- Link-churn performance:
+    - Router and relay side-table capacity is reused across removal/re-addition cycles and remains
+      fully owned and reclaimable when the instance is dropped.
+
+## Version 4.0.4 highlights
+
+- CI compatibility:
+    - Rust 1.98's new Clippy diagnostics are handled without disabling the repository's
+      `-D warnings` policy.
+    - Fixed-width decoding remains compatible with the locally supported Rust 1.96 toolchain.
+- C schema views:
+    - Endpoint and data-type info names/descriptions remain backed by registry storage after the C
+      query returns, until the corresponding entry is removed or replaced.
+
+## Version 4.0.3 highlights
+
+- Bounded schema memory:
+    - Runtime schema metadata and C/Python router and relay side names now have explicit ownership;
+      removing or replacing them releases their strings and endpoint lists.
+    - Host JSON files are decoded incrementally through a configurable 512-byte read buffer and
+      rejected when their input or retained schema exceeds the configured budget. A failed load is
+      rolled back atomically.
+    - `no_std` builds generate static endpoint and data-type definitions at build time. The
+      definitions remain in flash, require no JSON read buffer or startup parse, and omit
+      documentation-only descriptions from embedded discovery snapshots.
+- CI validation:
+    - Ubuntu merge tests install the Tkinter system package required by the telemetry config editor
+      tests.
+    - Release publishing waits for the full test route and crate package dry-runs to pass.
+- Release artifact cleanup:
+    - `publish_crates.py` removes stale `sedsnet` wheels and source distributions before builds or
+      uploads while preserving current-version and unrelated artifacts.
+    - GitHub PyPI aggregation runs the same cleanup before trusted publishing.
+
 ## Version 4.0.2 highlights
 
 - Release metadata:

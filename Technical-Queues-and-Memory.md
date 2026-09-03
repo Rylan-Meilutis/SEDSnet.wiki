@@ -13,7 +13,12 @@ Key properties:
 - **Byte budget**: each item reports its `byte_cost` via the `ByteCost` trait.
 - **Hard element cap**: capacity never exceeds `max_elems`, derived from `size_of::<T>()`.
 - **Eviction policy**: evict from the front until a new item fits in the byte budget.
-- **Growth policy**: multiplicative growth using `QUEUE_GROW_STEP`.
+- **Growth policy**: multiplicative growth using `QUEUE_GROW_STEP`. Set it to
+  exactly `1.0` on fragmented embedded heaps to retain the startup capacity
+  and evict from a full bounded queue without reallocating under live traffic.
+- **Embedded discovery**: no-std nodes use immutable flash schemas, so they do
+  not advertise or decode dynamic schema snapshots. This avoids multi-kilobyte
+  transient reassembly buffers on fragmented RTOS heaps.
 
 This keeps memory use bounded and avoids unbounded `VecDeque` growth in embedded builds.
 
@@ -32,6 +37,7 @@ The budget is shared dynamically across:
 - ordered reliable out-of-order receive buffers
 - reliable retransmit/replay state
 - learned discovery route and topology state
+- runtime schema names, descriptions, endpoint lists, and discovery snapshots
 
 If TX is busy and RX is quiet, TX can use most of the budget that is not already reserved by the
 recent-ID cache. If RX later becomes the pressure point, RX can take available budget back. When
@@ -41,6 +47,12 @@ total stays under `MAX_QUEUE_BUDGET`.
 Discovery topology also counts against this budget. In `std` builds, the router/relay emits a
 warning when discovery/topology entries have to be evicted because the shared queue budget is
 exhausted.
+
+Runtime JSON schema files are decoded incrementally through a 512-byte default read buffer. The
+buffer can be changed at build time with `SCHEMA_JSON_CHUNK_BYTES`; `no_std` builds use generated
+flash-resident schema definitions and allocate no JSON file buffer. JSON input and retained schema
+are both bounded, and failed loads roll back their additions. Owned schema metadata is freed when
+removed or replaced.
 
 ## Growth details
 
@@ -82,7 +94,7 @@ Relay:
 
 ## Configuration knobs
 
-These values are set at compile time via
+These values are packaged defaults selected at compile time via
 src/config.rs ([source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/src/config.rs)):
 
 - `STARTING_QUEUE_SIZE`
@@ -90,10 +102,11 @@ src/config.rs ([source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/src/
 - `QUEUE_GROW_STEP`
 - `MAX_RECENT_RX_IDS`
 
-They can be overridden using `build.py env:KEY=VALUE` (
-build.py: [source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/build.py))
-or `.cargo/config.toml`. (
-build.py: [source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/build.py))
+They can be overridden using
+[build.py](https://github.com/Rylan-Meilutis/sedsnet/blob/main/build.py) with `env:KEY=VALUE` or
+`.cargo/config.toml`. The active queue budget, starting size, recent-ID capacity, and growth policy
+can also be selected per router or relay with `RuntimeMemoryConfig` (or the matching C/Python
+constructor arguments); this does not require rebuilding a packaged host library.
 
 ## Tuning guidance
 
@@ -109,4 +122,6 @@ build.py: [source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/build.py)
 - If the shared queue budget is full, older queued state is evicted to make room.
 - If discovery topology consumes too much of the budget, older topology entries can be evicted and
   a warning is emitted in `std` builds.
+- If JSON input or its resulting schema exceeds its limit, registration fails and leaves the prior
+  registry unchanged.
 - If handlers are slow, RX queues may accumulate and evict earlier items.

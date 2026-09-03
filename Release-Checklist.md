@@ -30,14 +30,17 @@ python3 publish_crates.py --publish
 CI release jobs use:
 
 ```sh
-python3 publish_crates.py --skip-tests --publish \
+python3 publish_crates.py
+python3 publish_crates.py --skip-tests --skip-package --publish \
   --ignore-publish-errors
 ```
 
-That still fails for package/build errors, attempts crates.io upload, times out a stuck upload, and
-treats upload-side failures as non-fatal after package checks have passed. GitHub PyPI trusted
-publishing uses the `pypi` environment claim; configure PyPI's trusted publisher to match the
-repository, `release.yml` workflow, tag refs, and that environment.
+The first command runs the full test route and package dry-runs. Crate publishing and all wheel and
+sdist jobs wait for those checks to pass. The publish job then reuses the helper without repeating
+the completed tests and package checks, times out a stuck crates.io upload, and treats upload-side
+failures as non-fatal. GitHub PyPI trusted publishing uses the `pypi` environment claim; configure
+PyPI's trusted publisher to match the repository, `release.yml` workflow, tag refs, and that
+environment.
 
 The same helper has explicit PyPI opt-ins:
 
@@ -64,6 +67,11 @@ native C dependencies such as `zstd-sys`. macOS wheels use the same osxcross Doc
 SmartCopy when those images are reachable. On a macOS host, the helper falls back to local maturin
 macOS builds if the osxcross image cannot be pulled.
 
+Before building or uploading PyPI artifacts, the helper removes older `sedsnet` wheel and sdist
+versions from the selected artifact directory. The GitHub release workflow runs the same cleanup
+after combining its platform artifacts, preventing old versions from producing skip-existing
+warnings.
+
 - `registry.gitlab.rylanswebsite.com/rylan-meilutis/macos-cargo-image/x86_64-apple-darwin:x86_64-apple-darwin`
 - `registry.gitlab.rylanswebsite.com/rylan-meilutis/macos-cargo-image/aarch64-apple-darwin:aarch64-apple-darwin`
 
@@ -83,8 +91,10 @@ python3 build.py maturin-login
 That command validates the PyPI token before saving it to `.sedsnet-release.toml`. The file is
 ignored by git and read automatically by `publish_crates.py --publish-pypi`. If no environment token
 or saved config exists, `publish_crates.py --publish-pypi` starts the login flow before upload.
-PyPI upload uses skip-existing behavior by default so rerunning a release does not fail only because
-the same wheel or sdist is already present.
+When `--wheel-out` already contains wheels or source distributions, `--publish-pypi` recursively
+uploads every artifact found there instead of building only the local platform. Uploads fail if any
+file already exists so a partial or duplicated release is visible; pass `--pypi-skip-existing`
+explicitly only when intentionally retrying a release.
 
 ## CI Releases
 
@@ -138,13 +148,15 @@ python3 docs/sync_wiki.py
 
 ## Version Metadata
 
-Update these files together:
+For every main-crate release, update or verify these files together:
 
 - `Cargo.toml`
-- `sedsnet_macros/Cargo.toml`
 - `README.md`
 - `CHANGELOG.md`
 - `docs/wiki/Changelogs.md`
+
+Update `sedsnet_macros/Cargo.toml` only when the macro crate itself changed and needs a new published
+version. The main crate can continue depending on an already-published macro-crate version.
 
 `pyproject.toml` declares `dynamic = ["version"]`; maturin and the release script read the Python
 package version from the root Cargo package version.

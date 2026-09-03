@@ -31,7 +31,7 @@ Useful options:
 - `check` runs `cargo clippy -D warnings` for the default, python, and embedded builds.
 - `test` runs the same clippy checks, then:
     - `cargo nextest run --features timesync` when cargo-nextest is installed, otherwise
-      `cargo test --features timesync`
+      `cargo test --features timesync -- --test-threads=1`
     - `cargo test --doc --features timesync` when nextest is used, since nextest does not run doctests
     - a stable Criterion smoke pass for `packet_paths` and `router_system_paths`
     - `cargo build --features python`
@@ -41,6 +41,8 @@ Useful options:
 - `static_schema_path=<path>` sets `SEDSNET_STATIC_SCHEMA_PATH` for runtime registry seeding.
 - `static_ipc_schema_path=<path>` sets `SEDSNET_STATIC_IPC_SCHEMA_PATH` for a runtime IPC/link-local seed.
 - `max_stack_payload=<n>` sets `MAX_STACK_PAYLOAD` for inline payload storage.
+- `env:SCHEMA_JSON_CHUNK_BYTES=<n>` selects the fixed host/std JSON file read buffer (512 bytes by
+  default). It does not apply to `no_std` builds, which allocate no file-read buffer.
 - `cryptography` is enabled by default and provides the cryptography provider APIs.
 - `env:KEY=VALUE` passes any compile-time env var used by
   src/config.rs ([source](https://github.com/Rylan-Meilutis/sedsnet/blob/main/src/config.rs)).
@@ -112,6 +114,12 @@ regressions:
 multiple routers with small `RuntimeMemoryConfig` pools, injects large discovery topology updates,
 queues telemetry RX/TX work, and asserts each router's exported memory layout remains within its
 configured shared queue budget throughout the pressure run.
+
+`memory_lifecycle_test` tracks the process allocator while schemas, packets, routers, relays, and
+failure rollbacks are repeatedly created and destroyed. Live allocation counts and bytes must
+return to the warmed baseline after every cycle. `embedded_memory_behavior_test` runs the library's
+`no_std` path on the host and verifies that immutable embedded routers discard large remote schema
+snapshots without decoding or retaining another payload allocation.
 
 This repo does not currently publish or gate on a single required coverage percentage in `build.py test`. Coverage is
 tracked primarily through regression tests across unit, Rust system, and C system layers. If you want a local
@@ -193,6 +201,10 @@ Supported keys (defaults shown):
 - `RELIABLE_MAX_END_TO_END_PENDING` (`RELIABLE_MAX_PENDING`)
 - `RELIABLE_MAX_END_TO_END_ACK_CACHE` (`MAX_RECENT_RX_IDS`)
 
+`QUEUE_GROW_STEP=1.0` selects fixed-capacity queues: they allocate
+`STARTING_QUEUE_SIZE` at router construction and use their bounded eviction
+policy instead of growing the backing allocation while traffic is live.
+
 `MAX_QUEUE_BUDGET`, `MAX_RECENT_RX_IDS`, `STARTING_QUEUE_SIZE`, and `QUEUE_GROW_STEP` are defaults,
 not the only way to size a node. Rust can pass `RuntimeMemoryConfig` through
 `RouterConfig::with_memory_config(...)` or `RelayConfig::with_memory_config(...)`. C can use
@@ -244,9 +256,15 @@ Runtime JSON seeding options:
 - C `seds_schema_register_json_file(...)` / `seds_schema_register_json_bytes(...)`
 - Python `register_schema_json_file(...)` / `register_schema_json_bytes(...)`
 
-Embedded builds include `telemetry_config.json` bytes only when an application provides that file
-locally before building, then parse those bytes at runtime. The default crate build does not require
-or include application JSON.
+Host/std builds stream JSON files through a fixed 512-byte default buffer and enforce both input
+and retained-schema limits. A failed load is rolled back atomically. Applications that need a
+different I/O tradeoff can set `SCHEMA_JSON_CHUNK_BYTES`, including values below 512 bytes for
+constrained std targets.
+
+For `no_std` embedded builds, an application-provided `telemetry_config.json` is converted into
+static endpoint and data-type definitions at build time. The generated metadata remains in flash
+and needs no runtime JSON parser or file-read buffer. The default crate build does not require or
+include application JSON.
 
 ## CMake integration
 
@@ -287,7 +305,7 @@ set(SEDSNET_ENABLE_C_WRAPPER ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
     sedsnet
     GIT_REPOSITORY https://github.com/Rylan-Meilutis/SEDSnet.git
-    GIT_TAG v4.0.2
+    GIT_TAG v4.0.10
 )
 FetchContent_MakeAvailable(sedsnet)
 
