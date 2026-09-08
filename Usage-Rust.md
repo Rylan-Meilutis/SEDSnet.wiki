@@ -174,9 +174,11 @@ Network variables are latest-value caches for user data types. A router that ena
 variable remembers the newest local or received packet for that type. User code uses a setter and
 getter rather than registering a special endpoint: the setter commits the value to the network when
 permissions allow, and the getter returns the cached value while internally requesting a refresh if
-the value has never been seen or is stale. Caches are tiered: any router that has enabled or seen the
-variable can answer the refresh from its local cache, so reconnecting boards can resync from a nearby
-node instead of always reaching the original producer/master.
+the value has never been seen or is stale. A router with write permission is an authoritative cache
+and can answer refreshes; read-only replicas forward requests toward a writer instead of replying
+with possibly stale persisted state. Values from one writer use its sender-local timestamp to reject
+older delivery. Equal-timestamp updates retain arrival order, and another writer can replace a local
+restored seed; nonce and packet ID remain deduplication identities rather than revisions.
 
 Data types can also advertise an E2E cryptography preference:
 
@@ -497,7 +499,9 @@ Router template transport recovers automatically when a full template frame is l
 compact frames are dropped nonfatally, and the router sender sends a full refresh after every eight
 compact uses of an active template. Router bounded template dictionaries also use identical
 lowest-hash eviction on transmit and receive. Applications do not need to reset or recreate a
-router side to trigger recovery. Relay packed sides support template profiles but do not currently
+router side to trigger recovery. Discovery automatically limits the sender dictionary to the
+smallest capacity advertised by a live peer on that side, which keeps mixed-memory devices
+synchronized without manually duplicating the limit. Relay packed sides support template profiles but do not currently
 perform this automatic refresh/nonfatal unknown-template recovery.
 
 For mixed links, keep absolute/delta timestamps for most traffic and omit unchanged timestamps only

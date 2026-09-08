@@ -120,9 +120,11 @@ should be looked up by string name after registration or JSON seeding.
 Network variables cache the latest value packet for a data type. User code uses a setter and getter;
 the getter returns the cached value and internally requests a refresh when the value has never been
 seen or is stale. No separate endpoint registration is needed for the network-variable machinery.
-Caches are tiered: any router that has enabled or seen the variable can answer the refresh from its
-local cache, so reconnecting boards can resync from a nearby node instead of always reaching the
-original producer/master.
+Routers with write permission are authoritative and can answer refresh requests. Read-only replicas
+forward requests toward a writer instead of replying with possibly stale persisted state. Updates
+from one writer use its sender-local timestamp to reject older delivery. Equal-timestamp updates
+retain arrival order, and another writer can replace a local restored seed; nonce and packet ID are
+deduplication identities rather than revisions.
 
 ```python
 import sedsnet as seds
@@ -198,6 +200,13 @@ With `discovery` enabled:
 - discovery also propagates a transitive router graph, not just flattened endpoint sets
 - normal traffic defaults to adaptive discovered-path load balancing
 - reliable traffic still fans out across all known discovered candidates
+- topology changes send an immediate address update and a bounded three-send
+  added/changed/removed node delta, while full graph snapshots are reserved for bootstrap and
+  infrequent repair
+- compact-header dictionaries are resynchronized on topology changes, making the first subsequent
+  data frame self-describing for newly joined or restarted peers
+- enabling or disabling a network variable schedules an immediate compact ownership update,
+  including on slow links
 
 `export_topology()` is available on both `Router` and `Relay`.
 
@@ -292,7 +301,9 @@ On `Router`, compact template state is self-healing on lossy links. An unknown c
 dropped without raising a transport error, and the sender refreshes an active template in full
 after every eight compact uses. Router transmit and receive also share the same deterministic
 eviction rule when `max_side_transport_templates` is reached. `Relay` exposes the same profile
-configuration but does not currently perform this automatic recovery.
+configuration but does not currently perform this automatic recovery. Discovery automatically
+limits a router sender to the smallest template capacity advertised by a live peer on the side, so
+Python hosts interoperate with smaller embedded dictionaries without a duplicate hard-coded limit.
 
 ## P2P Service Ports
 

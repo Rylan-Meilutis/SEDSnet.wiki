@@ -70,7 +70,7 @@ set(SEDSNET_ENABLE_C_WRAPPER ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
     sedsnet
     GIT_REPOSITORY https://github.com/Rylan-Meilutis/SEDSnet.git
-    GIT_TAG v4.0.10
+    GIT_TAG v4.0.19
 )
 FetchContent_MakeAvailable(sedsnet)
 
@@ -424,9 +424,12 @@ control over every router and relay call.
 Routers can cache the latest packet for selected user data types and expose it through a setter and
 getter. The setter commits the value to the network when permissions allow. The getter reads the
 cached value and internally requests a refresh when the value has never been seen or is stale; user
-code does not register a separate endpoint for network variables. Caches are tiered: any router that
-has enabled or seen the variable can answer the refresh from its local cache, so reconnecting boards
-can resync from a nearby node instead of always reaching the original producer/master.
+code does not register a separate endpoint for network variables. Routers with write permission are
+authoritative and answer refresh requests from their cache. Read-only replicas forward requests
+toward a writer, so a stale value restored from board flash cannot replace the current network state.
+Received updates from one writer use its sender-local timestamp to reject older delivery.
+Equal-timestamp updates retain arrival order, and another writer can replace a local restored seed;
+nonce and packet ID are deduplication identities rather than revisions.
 
 ```C
 SedsTypeRef flight_state_ty;
@@ -715,7 +718,9 @@ For constrained packed links, `seds_router_add_side_packed_profile(...)` and
 side-transport profiles declared by `SedsSideTransportProfile`. On router packed sides, template
 state recovers without recreating the side: unknown compact frames are dropped nonfatally, bounded
 TX/RX dictionaries use the same lowest-hash eviction rule, and the sender emits a full refresh after
-every eight compact uses of an active template. Relay packed sides support the profiles but do not
+every eight compact uses of an active template. Discovery automatically limits the sender to the
+smallest template capacity advertised by a live peer on that side, so C firmware does not need a
+matching hard-coded sender limit. Relay packed sides support the profiles but do not
 currently perform this automatic recovery.
 
 With `timesync` enabled, the router owns an internal network clock and handles `SEDSNET_TIME_SYNC`

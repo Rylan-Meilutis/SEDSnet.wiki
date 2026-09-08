@@ -1,5 +1,93 @@
 # Changelogs
 
+## Version 4.0.19 highlights
+
+- Embedded schema synchronization charges only definitions retained in RAM, so a large overlapping
+  snapshot can contribute a small missing schema delta without exhausting an 8 KiB router pool.
+
+## Version 4.0.18 highlights
+
+- Topology changes propagate as incremental named-node upserts and removal tombstones; complete
+  snapshots remain available for bootstrap, explicit recovery, and periodic repair.
+- Received runtime schemas merge into the network schema instead of being discarded.
+- Managed-variable refresh requests teach routers selective subscriber ownership with compact,
+  bounded per-side state rather than static fanout or synthetic topology nodes.
+- Autonomous named discovery routes commands, ACKs, normal endpoint data, managed variables, and
+  time sync across multi-hop bridges, including constrained radio and serial links.
+- Discovery has the highest reserved priority; network variables and time sync share the next band;
+  application traffic retains its configured ordering and cannot be starved indefinitely.
+- Embedded schema merging and fixed-capacity queues reduce peak allocation pressure and fragmentation.
+- Discovery link capabilities now negotiate compact-template capacity per side.
+- A sender with a larger configured dictionary limits itself to the smallest live peer capacity,
+  preventing later compact network variables or commands from referencing evicted receiver state.
+- Regression coverage exercises six interleaved flows across an 8-entry sender and 4-entry receiver.
+
+## Version 4.0.17 highlights
+
+- Managed-variable ordering now compares timestamps only for updates from the same sender.
+- Equal-timestamp rapid toggles remain in arrival order instead of being misordered by pseudo-random
+  packet nonces.
+- An authoritative remote value can replace a locally restored seed even when the devices' uptime
+  clocks are not synchronized yet.
+- Regression coverage exercises both delayed older packets and same-tick toggles whose nonce values
+  run in the opposite numerical order.
+
+## Version 4.0.16 highlights
+
+- Managed network variables now reject updates older than the value already cached.
+- Timestamp and nonce preserve write order across queued and multi-hop transports, with packet ID as
+  a deterministic final tie-break for redundant paths.
+- Read-only persisted replicas continue to relay refresh requests to an authoritative writer, so a
+  restarting board cannot publish stale local state as the network value.
+- Regression coverage delivers a newer value followed by an older value and verifies that both the
+  cache and application callback remain on the newer state.
+
+## Version 4.0.15 highlights
+
+- The C ABI exposes priority-aware packed-side callbacks, including every compact and chunked frame,
+  so firmware UART/radio transports can preserve SEDSNet's scheduler ordering on the wire.
+- Discovery remains the highest-priority traffic class; network variables and time sync share the
+  next band before application-configured priorities.
+
+## Version 4.0.14 highlights
+
+- Priority-aware packed-side callbacks carry the logical packet priority with every compact or
+  chunked transport frame, allowing queued serial transports to retain SEDSNet scheduling order.
+
+## Version 4.0.13 highlights
+
+- Isolated CAN nodes no longer recursively report a failed transport through that same failed
+  side, preventing stack exhaustion and startup hard faults when no peer acknowledges the bus.
+- Real network-variable values now share the reserved time-sync priority band, below discovery and
+  delivery control but above application-defined traffic.
+- Host transports can use the exported transport-priority mapping to preserve router ordering.
+
+## Version 4.0.12 highlights
+
+- Autonomous named discovery:
+    - Compact topology advertisements are associated with canonical embedded board names from
+      their wire addresses, even before a separate address advertisement arrives.
+    - Reliable destinations are re-resolved through current discovery state, so commands,
+      acknowledgements, and network variables cross multi-sided routers without static fanout.
+- Congestion-resistant scheduling:
+    - Reliable discovery has the highest built-in priority; network variables and time sync share
+      the next priority; application traffic retains its configured ordering below control traffic.
+    - Fair servicing prevents sustained control traffic from starving queued application data.
+- Full-system validation covers seven firmware nodes plus GroundStation across CAN, radio, and
+  Pico-Fi I2C/UART framing with canonical discovery and bidirectional command/status traffic.
+
+## Version 4.0.11 highlights
+
+- Discovery-routed bridges:
+    - Discovery advertisements use split horizon, so a router does not reflect learned endpoint,
+      time-source, or network-variable reachability back onto the link that supplied it.
+    - Address advertisements carry the enabled network-variable data types reachable through each
+      side. Variables sharing a broad endpoint therefore follow their discovered owners instead of
+      requiring static fanout rules.
+    - Version 2 discovery addresses remain compatible with received version 1 advertisements.
+- Regression coverage proves both split-horizon behavior and single-path network-variable routing
+  when the same schema endpoint exists on multiple links.
+
 ## Version 4.0.10 highlights
 
 - Self-healing router compact side transport:
