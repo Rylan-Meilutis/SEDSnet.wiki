@@ -404,6 +404,10 @@ The end-to-end path works like this:
   acknowledgement tagged with its identity
 - routers and relays learn the return path from the reliable packet’s ingress side and route that
   acknowledgement only where it needs to go
+- ACKs retain the acknowledging owner and the original publisher separately. If a bounded
+  packet return-route entry is evicted, discovery routes the ACK toward the publisher, not
+  back toward the acknowledging owner. Compact source addresses are resolved through the
+  retained discovery identities. This fallback does not broadcast ACKs.
 - the source keeps the packet in flight until all currently discovered holders have acknowledged
 - if one end-to-end acknowledgement is lost, the source retransmits only toward the holders that
   are still outstanding until they respond or the retry limit is reached
@@ -531,6 +535,11 @@ Use `with_dynamic_address()`, `with_requested_address(address)`, or
 addresses and hostnames deterministically. Static addresses are preserved first; if two static
 nodes collide, the older identity keeps the address and newer identities move. Register
 `on_address_change(...)` to be notified when the local address or hostname changes.
+
+Use `router.resolve_address(address)` to map an observed source back to its discovered identity.
+The lookup accepts dynamically assigned addresses, deterministic compact wire addresses, and
+identities retained from multi-hop topology summaries. A compact application packet can therefore
+be attributed even when the remote board's link-local address advertisement did not cross a router.
 
 P2P service traffic is separate from endpoint broadcast telemetry. A service binds a port and
 receives opaque bytes:

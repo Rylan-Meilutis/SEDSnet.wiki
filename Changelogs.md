@@ -1,5 +1,63 @@
 # Changelogs
 
+## Version 4.0.29 highlights
+
+- End-to-end ACKs retain both the acknowledging owner and original publisher.
+- Selective discovery routing recovers ACK delivery after packet return-cache
+  eviction, including compact firmware source addresses.
+- Regression tests cover bounded-cache pressure without weakening ordered delivery.
+
+
+## Version 4.0.26 highlights
+
+- Embedded routers preflight runtime-schema advertisements without allocating an owned decoded
+  copy when every advertised definition is already known.
+- New schema definitions continue through the normal bounded merge path, retaining dynamic
+  topology support without paying repeated allocation costs for unchanged schemas.
+- Large packed payloads retain their existing reference-counted storage when forwarded, reducing
+  peak heap demand and fragmentation on constrained multi-sided routers.
+
+## Version 4.0.25 highlights
+
+- Discovery keeps stable raw endpoint and managed-variable identifiers while a newly learned
+  runtime schema is still propagating, so intermediate routers do not discard new board routes.
+- Managed-variable requests can cross relays that have not compiled the requested type, allowing
+  incremental schema growth without network-wide firmware replacement.
+
+## Version 4.0.24 highlights
+
+- Reliable managed-variable destination contracts are derived from advertised variable owners on
+  every discovered segment, independently of ordinary endpoint topology.
+- A fully converged heterogeneous topology can no longer route the final value in a rapid state
+  sequence to only the segment that happens to advertise a same-named endpoint.
+- Shared CAN producers use collision-safe compact/chunk transport identities, and compact template
+  dictionaries automatically fall back to self-describing frames on multi-producer sides.
+
+## Version 4.0.23 highlights
+
+- Router address resolution includes compact sender identities retained in multi-hop topology
+  summaries, so edge applications can identify telemetry from boards behind another router.
+- Relay and router canonicalization use the same collision-safe topology lookup behavior.
+
+## Version 4.0.21 highlights
+
+- Discovery decoders bound every untrusted collection count by the remaining packet bytes before
+  reserving storage, preventing malformed frames from causing embedded capacity-overflow panics.
+- Collection reservation in these decode paths is fallible and returns a normal unpack error when
+  memory is unavailable.
+- Regression tests cover corrupt time-source, topology, and runtime-schema counts.
+
+## Version 4.0.20 highlights
+
+- Superseded discovery snapshots are coalesced per destination, data type, and sender before queue
+  admission, preventing topology churn from exhausting constrained embedded transmit pools.
+- Distinct boards retain independent queued advertisements, so coalescing does not hide downstream
+  devices during multi-hop discovery.
+- The reliable compact-link soak now exchanges hop acknowledgements and validates sustained traffic.
+- GitHub and GitLab use the publish script as their full pre-release validation gate.
+- The full build test discovers all Python test modules, including release-automation regressions.
+- C-system tests use an isolated build directory per harness process, avoiding stale-build races.
+
 ## Version 4.0.19 highlights
 
 - Embedded schema synchronization charges only definitions retained in RAM, so a large overlapping
