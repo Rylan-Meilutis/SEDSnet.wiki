@@ -4,10 +4,12 @@ SEDSnet is a Rust telemetry transport and logging library with a shared schema, 
 multi-language bindings (C/C++ and Python). It targets embedded and host environments and supports optional compression
 for senders and payloads.
 
-The current release is v4.0.29. Untrusted discovery counts are bounded by the remaining wire payload
-before collection storage is reserved, so malformed or truncated traffic is rejected instead of
-halting an embedded router with a Rust capacity-overflow panic. Discovery snapshots are coalesced per
-sender and destination, keeping embedded transmit memory bounded without losing other boards.
+The current release is v4.0.38. Router and Relay release expired incomplete
+transfers during queue service, even while ingress is refused under memory
+pressure. Small ACKs retain access to reserved headroom. Shared reassembly avoids
+duplicate full-size buffers, and short relay service budgets do not starve TX.
+The optional allocator probe remains an estimate, not an OOM guarantee; hardware
+validation does not guarantee lossless CAN service or indefinite uptime.
 
 See [Changelogs](Changelogs) for version highlights and release notes.
 

@@ -1,5 +1,57 @@
 # Changelogs
 
+## Version 4.0.37 highlights
+
+- Fix memory-pressure recovery in both Router and Relay: expire incomplete side
+  transfers during queue service and before ingress admission, so rejected new
+  fragments cannot leave old buffers retained indefinitely.
+- Preserve reserved headroom for small canonical ACK payloads and legacy full/
+  compact wrapped ACKs. Oversized ACKs retain ordinary allocation checks.
+- Share exact-size, checked fragment reassembly between Router and Relay; relay
+  reassembly no longer grows a second buffer while retaining every fragment.
+- Apply router route-learning allocation fixes to Relay, parsing fallible updates
+  and resolving aliases before moving retained route state instead of cloning it.
+- Give Relay TX/RX a shared service deadline so short budgets cannot starve TX.
+- Add matching pressure, idle cleanup, malformed discovery, and short-budget
+  regressions. Admission remains a headroom estimate, not an OOM guarantee.
+
+## Version 4.0.34 highlights
+
+- Sender-seeded chunk content IDs prevent stale fragments from corrupting later packets.
+- Router and relay incomplete assemblies are bounded by count, inactivity, and bytes.
+- Discovery keepalives continue while topology ACKs are outstanding, without application fanout.
+- Hostname-addressed P2P/OTA targets can resolve through retained downstream topology.
+- Full built-in tests include the lost-chunk regression observed during FC debugging. Short hardware validation is not a guarantee of long-term operation.
+
+## Version 4.0.33 highlights
+
+- Idle discovery expiry checks no longer clone route tables or rebuild unchanged summaries.
+- The optimization covers both routers and relays without changing discovery cadence or route expiry.
+- An allocation-counted regression requires zero allocations over 1,000 unchanged polls and verifies stale-peer removal.
+- Seven-board/GroundStation 600-second service-only and mixed-restart simulations pass without relaxing memory or command-response bounds. Hardware validation remains separate.
+
+## Version 4.0.32 highlights
+
+- Bounded missing-baseline recovery restores downstream names after receiver restart or discovery packet loss.
+- Routers and relays answer explicit recovery requests on the requesting link without waiting for master election.
+- Relay split-horizon topology preserves downstream ownership while global address allocation still propagates.
+- Full built-in tests cover dropped recovery replies and restored downstream identities; hardware qualification remains separate.
+
+## Version 4.0.31 highlights
+
+- Reliable application frames and ACK controls remain self-describing after packet loss or peer restart.
+- Routers and relays refresh headers on discovery requests without clearing learned routes or unrelated links.
+- Bounded dictionary refresh preserves eviction history; disabled compression retains no timestamp cache entries.
+- Full built-in tests cover router and relay recovery, ordered delivery, and cache retention.
+
+## Version 4.0.30 highlights
+
+- Router and relay keepalives preserve discovered endpoint ownership.
+- Self-describing discovery and absolute compact timestamps recover after loss and reordering without corrupting ACK identity.
+- Reliable sends without a discovered route report failure instead of silently losing application state.
+- Error formatting no longer recursively overflows the stack.
+- Full library tests and short seven-board recovery tests pass; ten-minute qualification remains a separate gate.
+
 ## Version 4.0.29 highlights
 
 - End-to-end ACKs retain both the acknowledging owner and original publisher.
