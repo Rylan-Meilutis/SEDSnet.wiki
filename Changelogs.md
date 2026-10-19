@@ -1,13 +1,156 @@
 # Changelogs
 
+## Unreleased
+
 Full release history: [CHANGELOG.md](https://github.com/Rylan-Meilutis/SEDSnet/blob/main/CHANGELOG.md).
+
+## Version 4.2.4 highlights
+
+- Keep C integration assertions and setup active in Release builds; reject disabled checks, register all five CTest programs, and exercise Release through the existing Rust test gate.
+
+- Redact publishing credentials from command displays, subprocess logs and errors; add a secret-free local credential-status command.
+
+- Include incomplete transport transfers in the router/relay shared byte budget
+  across all links. Preserve active-transfer progress and learned routes; reclaim
+  dominant best-effort backlog before unrelated partial transfers. Validate chunk
+  metadata before reclamation and report incomplete-transfer reclamation counts
+  in Rust runtime statistics, C JSON and Python. Regressions cover heap and active
+  arena storage, duplicate/CRC handling, expiry and slow-report/control survival.
+- Preserve accepted RX fragments when temporary shared-budget pressure refuses
+  a later fragment. The existing retryable pressure result lets Router and Relay
+  resume without silently losing earlier payloads. Maintain per-link costs
+  incrementally without enlarging the 32-bit assembly layout; reuse ordinary
+  map removal for two-second expiry to reduce embedded code size.
+
+- Resume partially transmitted packets after temporary allocator refusal, preserving
+  fragment progress on Router and Relay without formatting pressure diagnostics.
+
+- Preserve frozen-control admission through foreign proxies under pressure.
+- Avoid heap allocation for single-side discovery plans and include learned
+  graphs in full-schema working-memory admission for routers and relays.
+
+- Share retained discovery graphs and admit transactional workspace accurately.
+- Recover topology/schema requests using bounded control admission; keep full
+  reply checks and reject malformed or misaddressed requests normally.
+- Avoid copying unchanged topology retries, header templates and idle counters.
+- Bound compact reconstruction before canonical queue/dispatch admission.
+- Expose allocation-free memory counters and rebuild CMake outputs after schema
+  or proc-macro edits.
+- Use Cargo-style SDK commands and current PyO3 with Python 3.9+ ABI wheels.
+
+## Version 4.2.3 highlights
+
+- Serialize normalized topology graphs by borrowing their nodes and strings;
+  reserve the encoded payload once. Encode deltas directly instead of creating
+  an intermediate full packet. Preserve legacy normalization for other callers
+  and the existing wire layout. This removes the extra graph clone captured in
+  a gateway allocation-panic stack; allocation regressions hold full/delta
+  encoding to four allocations for normalized graphs with 4–128 nodes.
+
+- Release a link's obsolete incremental-topology copy when its peer requests a
+  full baseline, before admitting replacement snapshot scratch. Preserve learned
+  routes, schemas and other links. Router and Relay allocation-ledger regressions
+  reproduce a cold receiver getting no named baseline under constrained headroom
+  and verify full recovery without exceeding the measured memory ceiling.
+
+- Within the selected bulk sender, reclaim repeated message types before its
+  slower types' only queued report, and replace that type's older value when
+  possible. Apply this to RX, TX and shared-byte pressure in Router and Relay;
+  use bounded temporary catalogs without retained stream reservations. Native
+  regressions reproduce same-board pressure bursts displacing battery reports.
+
+- Apply dominant-sender fairness at bounded RX/TX byte, slot and refused-growth
+  limits, as well as heap admission. A fast producer replaces its own queued
+  backlog before another peer's sole report. Keep priority checks, reliable/frozen
+  controls and metadata protection. Router and standalone Relay regressions cover
+  small canonical frames, mixed producer bursts and shared-budget boundaries;
+  no per-peer retained state is added. Arena queue inspection uses scoped pins
+  so classification cannot strand movable payloads or invalidate consumer views.
+
+- PyPI release uploads use an optional `PYPI_API_TOKEN` (or `MATURIN_PYPI_TOKEN`).
+  With neither secret configured, the job reports a notice and succeeds while
+  retaining built artifacts. Token-authenticated upload failures remain visible.
+
+- Retain bounded child delivery state across intermediate Router hops and ACK the
+  parent only after the complete downstream cohort, including shared contracts
+  targeting independent bridges. Consume late locally addressed receipts.
+  Preserve active aliases,
+  publisher identity and duplicate suppression under cache churn and CAN echoes.
+- Forward Off-schema frozen-contract retries through standalone Relay. Small
+  frozen byte controls keep their scheduling and full protected-admission class
+  through foreign relays, without registering them as local variable readers.
+- Select bounded best-overlap cohorts without a temporary candidate vector.
+
+- Keep warm Router/Relay transit eligible after an optional TX header entry is evicted. Under memory pressure, forward the existing canonical shared frame instead of allocating replacement compression state. Require known ingress peers, warm type statistics, existing routes and a frame that fits the transport; cold work retains full admission checks.
+
+- Reclaim queued bulk from the dominant competing sender before refusing low-rate
+  reports under memory pressure; preserve controls and metadata. Hosted builds
+  include this cold path; embedded bridges enable `fair-admission`.
+
+- Queued receipts retain their selected destination even after return-cache
+  eviction; Router and standalone Relay have cache-churn regressions.
+
+- Preserve queued ACK return paths against reflected packets during the retry window,
+  while retaining alternate-path learning after expiry or side disablement.
+- Preserve registered managed-control scheduling and bounded protected admission
+  through threaded receive queues and transport retries.
+
+- Retain service/control scheduling priority when Router or Relay retries a busy
+  transport, including managed values with low application-schema priority.
+
+- Keep frozen-owner delivery contracts independent of header dictionaries,
+  including best-effort-schema managed values. Add payload-free pending-delivery
+  diagnostics and regressions for captured numeric-sender embedded ACKs.
+
+## Version 4.2.2 highlights
+
+- Stop periodic route-summary and full-topology broadcasts on stable Router and Relay links. Retain small liveness announcements, known-sender application activity, topology-change updates, and requested baseline/schema recovery.
+
+## Version 4.2.1 highlights
+
+- Refresh CRC32, JSON, Zstd and Python bindings to current compatible versions; use Syn 3 and macro crate 2.1.1. PyO3 stays on 0.29.3 to retain Python 3.8 support. Wire format and application APIs are unchanged.
+
+## Version 4.2.0 highlights
+
+- Use one reliability enum (`Off`, `Ordered`, `Unordered`) throughout schema loading, code generation, bindings and the editor; macros update to 2.1.0.
+- Merge compatible runtime and compiled schema fragments using canonical name-based IDs. Registration works without a schema file, including on embedded nodes; destinations may be declared before their endpoint definitions.
+- Retain sparse destination lists and reliable-header presence on the wire so partial-schema convergence cannot reinterpret queued packets or acknowledgements. Use fixed 32-bit C identity types, including on toolchains with short enums. This migration requires a coordinated rebuild; subsequent compatible schema additions do not require gateway reflashing.
+- Admit compact queue backing storage fallibly at startup and retain a smaller fixed ring when fragmented memory cannot fit the requested ring. Defer queued-producer discovery work to network maintenance and reduce embedded calendar and queue-ratio overhead.
+- Preserve known ingress routes and ACK/control ownership under pressure in both Router and standalone Relay. Add allocation, reconnect, schema-convergence and C ABI regressions. Packet arenas remain opt-in and do not replace the application allocator or scheduler.
+- Decode variable integers with native-width shifts on Cortex-M, reject overflowing encodings, and distinguish bounded small reliable byte controls in optional application memory admission without lowering their working estimate.
+- Allow Python Router callbacks to inspect the originating router or return a reply without an outer-lock deadlock; expose canonical identity helpers in the bindings.
+
+
+## Version 4.1.3 highlights
+
+- Recover end-to-end ACKs on a two-sided bridge after bounded return-route cache churn, including older ACKs without an original-publisher identity. Ambiguous paths remain refused and disabled routes remain disabled.
+- Recognize compact ACK identities in standalone Relay, preserve final ACKs on links without hop reliability, and use the frozen publisher identity after return-cache eviction.
+- Keep an already-owned heap payload when optional queue parking cannot fit it in the arena. No extra allocation or payload copy is made; normal queue/admission limits still apply. Explicit PacketStore insertion remains strict and bounded.
+- Add router/relay cache-churn, selective return-path, and arena-exhaustion ownership regressions. Wire format and scheduler/allocator defaults are unchanged.
+
+## Version 4.1.2 highlights
+
+- Protect retained routes from queue pressure. Admit new peer/topology changes transactionally, leaving existing reachability unchanged if metadata cannot fit.
+- Give schema admission first claim on reclaimable RX/TX/replay queues, dropping lowest-priority packets first. Heap decode admission also reclaims queued work before refusing an update. Existing routes, schema, and active reliable receive buffers remain bounded and protected.
+- Resume partially accepted chunked side sends at the first refused fragment in Router and Relay, instead of flooding a bounded CAN/serial queue with repeated prefixes. Use four bounded transfer cursors per active chunked side; no duplicate payload storage is retained.
+- Keep large fragmented frames self-describing so dictionary changes cannot change their identity during retry. Genuine pauses past the receiver assembly timeout restart the transfer.
+- Add Router/Relay regressions for schema queue reclamation, transactional metadata refusal, and one-fragment-per-dispatch transport backpressure. Wire format and allocator/scheduler defaults are unchanged.
+
+## Version 4.1.1 highlights
+
+- Drop queued telemetry before evicting learned routes when discovery metadata grows; apply the policy to Router and Relay.
+- Refuse incoming Relay work rather than erase the routes required to deliver it; discard lower-priority queued work first.
+- Refresh existing unchanged discovery summaries without cloning topology. During allocator pressure, bounded small keepalives preserve established routes while full snapshots remain guarded.
+- Relearn compact address summaries with an ingress-side scratch estimate, and advertise bounded split-horizon summaries when full topology snapshots cannot fit.
+- Keep new peers, changed endpoint/identity claims, metadata growth, and silent-peer expiry subject to normal bounds.
+- Add Router/Relay regressions for route eviction, five-minute memory-pressure liveness, unknown/changed claim refusal, and genuine peer expiry. Wire format and allocator/scheduler defaults are unchanged.
 
 ## Version 4.1.0 highlights
 
 - Experimental opt-in packet/frame arena supports pin-aware compaction and fixed queue slabs.
 - Optional indexed Zstd storage reads individual field ranges with fixed contexts and bounded reusable scratch; compression is retained only when it saves space.
 - Existing default allocation, ThreadX scheduling, and wire format are unchanged. Application heap allocations remain outside the arena.
-- Native pressure and churn tests passed; full embedded network qualification remains incomplete. See [validation and limits](../compact-packet-validation.md).
+- Initial native pressure and churn tests passed. Current linked-firmware qualification and remaining hardware limits are tracked in [validation and limits](https://github.com/Rylan-Meilutis/SEDSnet/blob/main/docs/compact-packet-validation.md).
 
 ## Version 4.0.38 highlights
 

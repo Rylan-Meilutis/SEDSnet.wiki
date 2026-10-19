@@ -12,7 +12,10 @@ Key properties:
 
 - **Byte budget**: each item reports its `byte_cost` via the `ByteCost` trait.
 - **Hard element cap**: capacity never exceeds `max_elems`, derived from `size_of::<T>()`.
-- **Eviction policy**: evict from the front until a new item fits in the byte budget.
+- **FIFO eviction policy**: ordinary FIFO users evict from the front until a new
+  item fits in the byte budget. Router/Relay packet queues additionally apply
+  schema priority and dominant-sender admission before selecting a victim; the
+  shared-budget rules below describe those paths.
 - **Growth policy**: multiplicative growth using `QUEUE_GROW_STEP`. Set it to
   exactly `1.0` on fragmented embedded heaps to retain the startup capacity
   and evict from a full bounded queue without reallocating under live traffic.
@@ -27,12 +30,53 @@ Key properties:
 
 This keeps memory use bounded and avoids unbounded `VecDeque` growth in embedded builds.
 
+## Shared transport-reassembly budget
+
+Incomplete side transfers consume the same byte budget as RX/TX work across all
+links. Per-link limits cannot each spend the entire router budget independently.
+Under pressure, known best-effort backlog yields by dominant sender before an
+unrelated incomplete transfer is reclaimed. A transfer that fits the available budget keeps its current
+fragments; learned routes, committed schema and protected controls are retained.
+Duplicate chunks add no storage. Invalid metadata is checked before reclaiming
+other transfers, and inactive transfers expire after two seconds. Temporary global-budget
+pressure returns `Io("memory pressure")` while preserving the active assembly; a
+same-fragment retry must still complete the original packet. Per-link byte costs
+update incrementally on insertion and removal. Expiry shares the existing removal
+path, allocates no scratch, and preserves the timeout and reclaim accounting.
+
+`side_transport_chunk_reclaims` reports incomplete transfers reclaimed by pressure,
+expiry or the per-link cap. Successful reassembly is not a drop. The counter is
+available through Rust runtime statistics, C runtime JSON and Python side statistics.
+
+## Optional admission work classes
+
+The extended application probe receives the complete allocation estimate and a
+work class. General work retains conservative decoder scratch; cached transit
+requires warmed routing, transport, and statistics metadata. Small protected
+work is limited to CRC-valid, uncompressed/unencrypted reliable byte messages:
+known fixed UInt8 shape of at most 16 elements, frame at most 128 bytes, and
+at most three destinations and sender targets. A schema priority of at least
+200, a registered managed role, or an explicit frozen delivery contract selects
+this class; a foreign relay need not register a local reader to preserve it.
+Any inline shape must also be fixed UInt8 with at most 16 elements. Normal
+frame decoding and validation still run. This class does not lower the byte
+estimate or provide an allocation guarantee; applications can allow it to use
+reserved control headroom. Legacy probes receive the original estimate without
+this classification. Both Router and standalone Relay use the same checks.
+The full decoder preserves this work class through payload allocation, using
+that same complete ingress estimate. Router supplies its registered managed
+role; standalone decoding derives the class from bounded frozen controls.
+Enqueue success alone is not proof that a frame can be decoded under pressure;
+the admission regression drains the queue and checks actual application delivery.
+
 ## Transport backpressure
 
 A side TX callback returning `SEDS_IO` in C (Rust `TelemetryError::Io("side tx busy")`)
 refuses the frame temporarily. Router and Relay retain refused work for retry during
 later queue processing, including Relay's combined RX/TX service loop. Other callback
-errors are permanent failures.
+errors are permanent failures. Fragmented sends retain a bounded cursor and resume at the
+first refused fragment. Four transfers can be paused per side; a pause beyond the receiver
+assembly timeout restarts the transfer. Accepted prefixes are not replayed on each busy retry.
 
 Returning `SEDS_OK` transfers responsibility for delivery to the transport. A driver
 must transmit or copy the borrowed callback data before returning, preserve accepted
@@ -59,12 +103,13 @@ The budget is shared dynamically across:
 
 If TX is busy and RX is quiet, TX can use most of the budget that is not already reserved by the
 recent-ID cache. If RX later becomes the pressure point, RX can take available budget back. When
-multiple areas fill at the same time, eviction comes from the largest queue-backed area first so the
-total stays under `MAX_QUEUE_BUDGET`.
+multiple packet queues fill, the lowest-priority eligible queued packet is reclaimed first.
+Schema admission can reclaim any queued packet, lowest priority first, before refusing an update.
 
-Discovery topology also counts against this budget. In `std` builds, the router/relay emits a
-warning when discovery/topology entries have to be evicted because the shared queue budget is
-exhausted.
+Discovery topology counts against this budget, but incoming traffic cannot evict retained routes.
+New peer/topology changes and schema merges are checked before committing. If queued packets
+cannot free enough space, the update is refused and existing metadata remains intact. Active
+reliable receive buffers and the reserved recent-ID cache are not eviction victims.
 
 Runtime JSON schema files are decoded incrementally through a 512-byte default read buffer. The
 buffer can be changed at build time with `SCHEMA_JSON_CHUNK_BYTES`; `no_std` builds use generated
@@ -128,8 +173,8 @@ constructor arguments); this does not require rebuilding a packaged host library
 
 ## Tuning guidance
 
-- Increase `MAX_QUEUE_BUDGET` if you see dropped packets, reliable buffer eviction, or topology
-  eviction warnings under bursty traffic.
+- Increase `MAX_QUEUE_BUDGET` within available RAM if you see packet drops or metadata admission
+  refusals after queued packets have been reclaimed.
 - Increase `MAX_RECENT_RX_IDS` if you have many duplicates across links. This cache is
   preallocated, so increasing it reserves more of `MAX_QUEUE_BUDGET` immediately.
 - Reduce `QUEUE_GROW_STEP` if you want smaller memory spikes.
@@ -138,8 +183,8 @@ constructor arguments); this does not require rebuilding a packaged host library
 
 - If a single item exceeds `MAX_QUEUE_BUDGET`, it is rejected.
 - If the shared queue budget is full, older queued state is evicted to make room.
-- If discovery topology consumes too much of the budget, older topology entries can be evicted and
-  a warning is emitted in `std` builds.
+- If new discovery metadata cannot fit after queue reclamation, it is refused while existing routes
+  remain intact. Genuine silent-peer expiry and leave messages still remove routes.
 - If JSON input or its resulting schema exceeds its limit, registration fails and leaves the prior
   registry unchanged.
 - If handlers are slow, RX queues may accumulate and evict earlier items.
