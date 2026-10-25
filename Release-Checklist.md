@@ -8,7 +8,7 @@ Run the default and full test routes:
 
 ```sh
 python3 build.py test
-python3 build.py test full
+python3 build.py test --full
 ```
 
 Run package checks:
@@ -37,10 +37,12 @@ python3 publish_crates.py --skip-tests --skip-package --publish \
 
 The first command runs the full test route and package dry-runs. Crate publishing and all wheel and
 sdist jobs wait for those checks to pass. The publish job then reuses the helper without repeating
-the completed tests and package checks, times out a stuck crates.io upload, and treats upload-side
-failures as non-fatal. GitHub PyPI trusted publishing uses the `pypi` environment claim; configure
-PyPI's trusted publisher to match the repository, `release.yml` workflow, tag refs, and that
-environment.
+the completed tests and package checks. GitHub PyPI publication uses an explicit API token from
+the `pypi` environment or repository secrets: `PYPI_API_TOKEN`, falling back to
+`MATURIN_PYPI_TOKEN`. Without either token, the job reports a notice and succeeds without
+downloading, pruning or uploading artifacts. It does not attempt an OIDC exchange. Built wheels
+and the source distribution remain available as workflow artifacts. With a token, genuine upload
+errors still fail the job; token authentication disables OIDC-backed attestations.
 
 The same helper has explicit PyPI opt-ins:
 
@@ -79,7 +81,7 @@ For PyPI uploads, set `MATURIN_PYPI_TOKEN` or use the ignored local release conf
 for builds and Twine for uploads if they are not already available:
 
 ```sh
-python3 -m pip install maturin twine
+python3 -m pip install maturin twine keyring
 ```
 
 For local PyPI publishing without exporting the token every shell session, run:
@@ -88,9 +90,22 @@ For local PyPI publishing without exporting the token every shell session, run:
 python3 build.py maturin-login
 ```
 
-That command validates the PyPI token before saving it to `.sedsnet-release.toml`. The file is
-ignored by git and read automatically by `publish_crates.py --publish-pypi`. If no environment token
-or saved config exists, `publish_crates.py --publish-pypi` starts the login flow before upload.
+That command validates the PyPI token and saves it in the OS credential store
+(macOS Keychain, Windows Credential Locker, Secret Service or KWallet).
+`.sedsnet-release.toml` contains only a fixed, non-secret reference. No token is
+written there or passed on a command line. Plaintext/null/fallback backends are
+refused; CI can still supply its token through the environment.
+
+Existing plaintext config is migrated automatically: the secure-store write is
+read back and verified before an atomic replacement removes the token from the
+repo config. Migration failure stops publication; it does not use plaintext as
+a fallback or create a backup of the secret. Unlock/configure the OS credential
+store if necessary. The helper suppresses backend/parser exception details that
+could echo credentials. Never run `keyring get` in a captured terminal/log.
+
+`publish_crates.py --publish-pypi` reads the secure reference automatically. If no
+environment token or saved credential exists, it starts the interactive login
+flow before upload.
 When `--wheel-out` already contains wheels or source distributions, `--publish-pypi` recursively
 uploads every artifact found there instead of building only the local platform. Uploads fail if any
 file already exists so a partial or duplicated release is visible; pass `--pypi-skip-existing`
@@ -103,10 +118,11 @@ Pushing a tag matching `v*` starts the GitHub release workflow:
 - publishes `sedsnet_macros` and then `SEDSnet` to crates.io using `CARGO_REGISTRY_TOKEN`
 - builds PyPI wheels for Linux, macOS, and Windows
 - builds an sdist
-- publishes all Python artifacts to PyPI using trusted publishing
+- publishes Python artifacts when `PYPI_API_TOKEN` or `MATURIN_PYPI_TOKEN` is configured
+- skips PyPI publication successfully when neither secret is configured
 
-GitHub PyPI publishing expects the project to be configured as a PyPI trusted publisher for the
-release workflow.
+GitHub PyPI publishing uses token authentication; a PyPI trusted-publisher configuration is not
+required by this workflow. Keep the token in GitHub secrets, never in the repository.
 
 The GitLab pipeline also has tag-gated release jobs for Linux-only self-hosted runners:
 

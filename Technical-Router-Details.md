@@ -48,7 +48,7 @@ Sides also carry link scope in their options:
 - `link_local_enabled: false` (default): normal network-capable side.
 - `link_local_enabled: true`: software-bus / IPC side for link-local-only endpoints.
 
-Reliable delivery (`reliable: true` / `reliable_mode` in the schema) is only applied when:
+Reliable delivery (`reliable: Ordered` or `reliable: Unordered` in the schema) is only applied when:
 
 - the router config enables reliable (`RouterConfig::with_reliable_enabled(true)`), and
 - the side is marked reliable (`RouterSideOptions { reliable_enabled: true }`), and
@@ -175,8 +175,9 @@ All router queue-backed state shares one dynamic `MAX_QUEUE_BUDGET`: RX work, TX
 packet IDs, reliable buffers/replay state, and discovery route/topology state. Recent packet ID
 caches preallocate their final storage and reserve that byte cost immediately. The relay uses the
 same budget model for its RX/TX/replay queues, recent IDs, reliable buffers, and discovery
-topology. When the budget is under pressure, older queued state is evicted; discovery topology
-eviction emits a warning in `std` builds.
+topology. Schema admission reclaims queued packets in priority order before refusing an update.
+Existing routes are never eviction victims of incoming traffic; oversized metadata changes
+are refused transactionally. Silent-peer expiry and explicit leave messages still remove routes.
 
 ## Error handling and retries
 
@@ -208,6 +209,9 @@ confirmation path works like this:
 - those end-to-end acknowledgements are routed only toward the learned return side for that packet
   id
 - unrelated sides do not receive the end-to-end acknowledgement
+- a publisher known on the ingress segment, or excluded by current route policy,
+  does not use the unknown-publisher sole-link fallback; genuinely unknown legacy
+  publishers retain that fallback when exactly one eligible side exists
 - if one acknowledgement is lost, the source retransmits only toward the destinations that are
   still outstanding instead of replaying to holders that already confirmed delivery
 - if discovery later ages out one of those holders, the source removes that holder from the

@@ -4,6 +4,70 @@
 
 Full release history: [CHANGELOG.md](https://github.com/Rylan-Meilutis/SEDSnet/blob/main/CHANGELOG.md).
 
+## Version 4.2.6 highlights
+
+Publication, macOS builds and physical hardware acceptance remain pending. See
+[qualification scope and results](../qualification-4.2.6-2026-10-25.json).
+
+- Retain accepted ordered and unordered reliable destinations, receipt identities
+  and replay ownership through route withdrawal and rediscovery. A topology change
+  cannot complete delivery without an actual receipt or the bounded timeout.
+- Negotiate optional payload compression with every live peer on a shared side.
+  Unknown, legacy and codec-free receivers get raw payloads; discovery/bootstrap
+  remains raw. Account for the selected wire size and reserve admitted raw retry
+  fallbacks without changing reliable identities or sequence numbers.
+- Advance remote UTC samples by elapsed monotonic time and replace residual
+  absolute phase corrections instead of accumulating them. Cover repeated polling,
+  source replacement and matched-board holdover/recovery behavior.
+- Reduce embedded router FLASH use with sorted-vector indexes for small tables,
+  while keeping dynamic schema, address, clock-source and reliable replay maps on
+  B-trees. Preserve ordered lookup/entry behavior and reclaim empty allocations.
+- Build and load the current host Python extension during test campaigns rather
+  than silently skipping binding tests. Respect Cargo's configured target directory,
+  isolate the loaded library from later builds and reject unavailable-binding skips
+  in full qualification. Include complete CI fixtures and headless schema validation.
+- Store local PyPI credentials in the OS credential store and redact build/release
+  commands, environment overrides and child diagnostics, including quoted headers
+  and encoded credential URLs. Credential files are excluded from source packages.
+- Pass both complete full campaigns: 715/741 Rust main-matrix tests and 80 native
+  Python/script tests per campaign, zero skipped; the codec pressure soak runs for
+  its full 600 seconds. Matched two/three-radio simulator source/SD and restart
+  evidence is recorded separately and does not claim physical RFD or Mac testing.
+
+## Version 4.2.5 highlights
+
+Source qualification passed on 2026-10-23; publication is pending.
+
+
+- Keep final delivery receipts on the publisher's return path. A publisher known
+  on the ingress segment or excluded by route policy no longer triggers the
+  unknown-publisher sole-link fallback in Router or Relay. This prevents local
+  CAN receipts from flooding unrelated Ethernet/radio segments.
+- Preserve reliable-window backpressure and replay ownership across queue churn,
+  and allow independent hosted side callbacks to progress without serializing
+  unrelated links. Keep one fair transmit opportunity when RX exhausts its
+  cooperative deadline; protected controls retain priority.
+- Elect transmit work using borrowed metadata and avoid payload/shape copies in
+  warmed forwarding. Hosted ingress can discard validated targeted traffic that
+  belongs entirely to the ingress segment; embedded builds opt in with
+  `ingress-target-filter`. Cold, managed, explicitly routed and internal control
+  traffic retains ordinary processing.
+- Add allocation-free C queue counters and a queued-work query for bounded
+  firmware workers. Resolve CMake/build/wheel artifacts using Cargo's actual
+  target directory, including configuration, environment and cache overrides.
+
+
+- Reduce repeated receive parsing, copies and metadata-query allocations;
+  accelerate short ULEB128 decoding on32-bit targets.
+- Admit warm embedded forwarding after optional codec-cache eviction and retain
+  canonical frames under pressure. Preserve CRC, cold-peer and route checks.
+- Bound bulk receive-priority bursts on routers and relays while keeping protected
+  control first and same-priority FIFO ordering.
+- Merge only changed schema definitions, borrow unchanged address summaries, and
+  reclaim bounded partial transfers without discarding learned routes.
+- Share queue scheduling code to fit constrained FC images; exercise the observed
+  pressure, stale-report and codec-cache failures in regression tests.
+
 ## Version 4.2.4 highlights
 
 - Keep C integration assertions and setup active in Release builds; reject disabled checks, register all five CTest programs, and exercise Release through the existing Rust test gate.
@@ -150,7 +214,7 @@ Full release history: [CHANGELOG.md](https://github.com/Rylan-Meilutis/SEDSnet/b
 - Experimental opt-in packet/frame arena supports pin-aware compaction and fixed queue slabs.
 - Optional indexed Zstd storage reads individual field ranges with fixed contexts and bounded reusable scratch; compression is retained only when it saves space.
 - Existing default allocation, ThreadX scheduling, and wire format are unchanged. Application heap allocations remain outside the arena.
-- Initial native pressure and churn tests passed. Current linked-firmware qualification and remaining hardware limits are tracked in [validation and limits](https://github.com/Rylan-Meilutis/SEDSnet/blob/main/docs/compact-packet-validation.md).
+- Initial native pressure and churn tests passed. Current linked-firmware qualification and remaining hardware limits are tracked in [validation and limits](../compact-packet-validation.md).
 
 ## Version 4.0.38 highlights
 
