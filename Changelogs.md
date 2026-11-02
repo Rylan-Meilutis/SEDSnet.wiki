@@ -2,6 +2,77 @@
 
 ## Unreleased
 
+## Version 4.3.7 highlights
+
+- Preserve reliable ownership and required downstream receipts across routing
+  cycles and concurrent duplicate ingress.
+- Recover unchanged managed observations after an explicit GET with bounded
+  forwarding, preserving the original publisher, packet identity and source time.
+- Inspect known packed queued work and retained owners by cached type without
+  allocations or retained payload pins. Track known active queued work by type
+  with bounded std metadata; unknown work or tracking exhaustion stay conservative.
+- Match literal or discovered compact/assigned senders to hostnames from Rust,
+  C and Python, with collision-aware lookup and no authentication claim.
+- Support builds without time sync and charge new retained reliability metadata
+  to the existing shared budget without changing queue limits.
+- Tighten publication flag and credential guards, reuse package verification,
+  and align i686 toolchain and Windows wheel linker setup.
+- Keep wire format, application identities, schemas and packet layouts compatible
+  with 4.3.6; the macro crate remains at 2.2.0.
+
+## Version 4.3.6 highlights
+
+- Invalidate rejected cached network-variable observations without changing
+  permissions, callbacks or service advertisements, with Rust, C and Python APIs.
+- Select static-library-only output for C clients through build.py or CMake,
+  retaining the default artifact set and the selected profile's LTO policy.
+- Keep wire format, application identities and packet layouts compatible with 4.3.5.
+
+## Version 4.3.5 highlights
+
+- Scope automatic missing-catalog requests to bounded network-address sets while
+  retaining empty broadcast requests, legacy peers and admitted response owners.
+- Preserve routing, ACK ownership and recovery cadence.
+
+## Version 4.3.4 highlights
+
+Wire format and application identities remain compatible with 4.3.3.
+
+- Share byte-counted transmit service between overlapping canonical discovery
+  catalogs and fresh latest-value reports on the same packed side.
+- Reserve one existing fragment cursor for late fragmented reports or controls,
+  retaining accepted owners when bounded cursor capacity is temporarily busy.
+- Preserve admitted continuation, dictionary-dependent serialization, protected
+  control priority, reliable ownership, and existing transfer deadlines.
+- Keep bulk catalog transmission when no fresh report is waiting. Packet and queue
+  item sizes and the four-cursor allocation are unchanged; optional latest-value router metadata
+  adds eight bytes on the measured 32-bit and 64-bit targets.
+
+## Version 4.3.3 highlights
+
+Wire format and application identities remain compatible with 4.3.2.
+
+- Reduce contiguous peer-metadata allocations while preserving discovery and
+  clock identity handling and existing memory budgets.
+- Keep accepted reliable retries owned through side backpressure, including
+  partial child delivery and delayed receipts.
+- Add optional side-scoped transport retry tracking. Retire never-started
+  canonical SDK retries internally after every frozen owner acknowledges,
+  preserving physical write progress and transport-generation boundaries.
+- Add an explicit opt-in latest-value policy for one packed egress per router or
+  relay. Keep the newest pending best-effort sample for each source, type, and
+  endpoint flow before that egress encodes it, preserving its queue position.
+- Preserve local delivery and other egress traffic, reliable and managed data,
+  frozen contracts, protected control bands, and attempted or partial transport
+  owners. Keep existing queue budgets.
+- Defer fresh reports before encoding while that side has a refused or partial
+  owner, retaining attempted history under fair and priority queue pressure.
+- Gate the implementation and Rust/C setters behind the optional
+  `latest-value-egress` Cargo feature, omitted from default feature bundles;
+  CMake exports the matching C declaration macro when enabled.
+- Compile discovery-owned tracking helpers only with discovery, keeping minimal
+  `std` builds warning-free.
+
 ## Version 4.3.2 highlights
 
 Wire format and application identities remain compatible with 4.3.1.

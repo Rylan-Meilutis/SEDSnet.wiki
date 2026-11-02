@@ -251,3 +251,60 @@ the radio is in an RX window or otherwise unable to accept a frame. The router/r
 queued and retries during later queue processing. If the radio driver measures a bring-up probe or
 slot throughput, feed that sample into `note_side_link_probe_sample()` so adaptive routing learns
 that the radio has less headroom than Ethernet or other high-rate links.
+
+
+### Optional latest-value packed egress
+
+`latest-value-egress` remains opt-in for one selected packed side. Fresh,
+best-effort unordered reports may replace only never-attempted samples of the
+same flow. Commands, receipts, managed values and immutable attempted owners
+retain their delivery contracts.
+
+Independent canonical discovery catalogs and fresh reports share byte-counted
+service earned by actual callback admission. Controls retain their existing
+priority. Catalogs transmit in bulk when no fresh report is waiting. Wrapped
+frames with dictionary dependencies retain their serialization barriers.
+
+The side keeps four fragment cursors. New independent catalogs leave one
+available for late fragmented work; matching live cursors continue to drain.
+Known cursor-capacity refusal retains queued work instead of dropping it. An
+SDK-owned cursor classification keeps an admitted fragmented report ahead of
+new catalog turns, including after partial callback admission or a policy transition. Side
+reset or a genuinely new logical report cannot inherit stale classification.
+Transfer keys, assembly expiry and queue budgets remain unchanged. This bounds
+bookkeeping; it does not promise a universal latency for arbitrarily large or
+over-capacity traffic. Packet and queued-item sizes and the four-cursor allocation are unchanged. Fixed
+router metadata grows by eight bytes only with the feature enabled on the
+measured 32-bit and 64-bit targets.
+
+### Asynchronous packed transport retry ownership
+
+Hosted Rust drivers can opt into `Router::add_side_packed_leased_with_priority_and_options`.
+The callback receives `PackedWriteLease` instead of borrowed bytes and retains it
+through physical IO. Existing packed callbacks and the wire format are unchanged;
+embedded and `no_std` builds have no tracker API or tracker fields.
+
+Call `admit()` when the external queue accepts the write, before publishing it to a
+worker. Before capacity or pacing waits, `discard_if_retired()` can consume an
+SDK-authorized retirement. Immediately before the first actual write attempt, call
+`try_start()` and preserve the lease across errors and partial writes. Report
+`report_drained()` only after the complete frame has physically written and drained.
+Callback success and removing an item from an application queue do not establish
+physical drain. Clones refer to the same logical write; they cannot represent another
+queue owner or retransmission. `try_start_batch()` atomically validates and starts a
+same-side group; a retired member starts none of its previously unstarted peers.
+
+The SDK tracks its own retry intent and all frozen owner receipts. It does not expose
+receipt callbacks or completion IDs to the driver. Retirement requires a genuine SDK
+retry, matching canonical bytes and contract, a prior complete physical drain, current
+side generation, and external admission before the final matching receipt. First,
+started, partial, encoded, ordered-hop, unknown, and over-budget work remains live.
+Admission after that receipt is never cancelled retrospectively.
+
+Keep the returned `RetryTracker` with the physical transport. Invalidate its generation
+on a known reconnect, peer restart, or lost progress history. Each side registration
+has a distinct identity, including reuse of a numeric side ID. Resetting one side does
+not invalidate other sides. Limits bound pending bookkeeping and retained drain
+history separately; missing evidence or exhausted capacity disables pruning for that
+write. The application remains responsible for its bounded external queue, releasing
+reservations exactly once, and ordinary state synchronization after a peer restart.
