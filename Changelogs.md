@@ -1,5 +1,36 @@
 # Changelogs
 
+## Version 7.0.3 highlights
+
+- Patch release, no wire, API or C ABI change: frames of one P2P stream
+  keep their send order when a side refuses one ("side tx busy") and the
+  next is sent from another thread.
+- Ordered hop streams (Schema, managed variables, Ordered data on hop-only
+  links) resume after an outage longer than their retry window instead of
+  failing for good with one error per later frame.
+- `zstd-lean` is verified against zstd 1.6.0 too; zstd-sys 2.2 is allowed
+  again.
+
+## Version 7.0.2 highlights
+
+- Patch release, no code or wire change: holds zstd-sys below 2.2 (zstd 1.6)
+  so builds with `zstd-lean`, the embedded boards' configuration, compile
+  again; zstd-sys 2.2.0 was published on 2026-11-24.
+- Release workflow: wheels without sccache; i686 wheel cross-linked with zig.
+
+## Version 7.0.1 highlights
+
+- Patch release, no wire, API or C ABI change: mixed 7.0.0/7.0.1 networks work.
+- A relay that has already acknowledged an Ordered stream upstream no longer
+  drops the stream's later frames for every owner when one owner misses all
+  retries of an earlier frame; only the silent owner is retired from them.
+  Bursts of managed-variable writes relayed onto a bus with one silent board
+  now reach every other board, in order.
+- Router transmission gives other sides a turn once one side's refusals run
+  long, so a refused backlog on one link no longer starves another link on
+  a slow or loaded CPU. Unchanged while refusals are cheap.
+- Release workflow and test-suite fixes.
+
 ## Version 7.0.0 highlights
 
 - Breaking wire change (every node updates together): wire format 7 shrinks
