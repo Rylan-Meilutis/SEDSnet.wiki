@@ -164,6 +164,52 @@ E2E policy values are `0=PreferOff`, `1=PreferOn`, and `2=RequireOn`. Router E2E
 `0=Disabled`, `1=RequiredOnly`, `2=Preferred`, and `3=ForceAll`. The constructor default
 `e2e_mode=255` means "build default", which is `Preferred`.
 
+### Registering encryption keys
+
+Python registers keys through the same process-wide keyring as Rust
+(`sedsnet::crypto::register_software_key`) and C (`seds_crypto_register_software_key`),
+with the same rules: keys are `bytes` or `bytearray` (a `str` raises `TypeError`), at least
+`CRYPTO_SOFTWARE_KEY_MIN_LEN` (16) bytes, 32-byte keys are used as is and other lengths are
+SHA-256 hashed, and at most `CRYPTO_SOFTWARE_KEY_SLOTS` (8) key ids are held. Registering an
+existing id rotates its key in place. Removed and cleared keys are wiped. Key material never
+appears in exceptions or logs.
+
+```python
+import sedsnet as seds
+
+seds.crypto_register_software_key(7, key_bytes)        # register or rotate
+assert seds.crypto_software_key_registered(7)
+router = seds.Router(e2e_mode=seds.ROUTER_E2E_REQUIRED_ONLY, e2e_key_id=7)
+
+seds.crypto_remove_software_key(7)                     # True when it was registered
+seds.crypto_clear_software_keys()                      # remove every key
+```
+
+Errors match Rust and C: a short key raises `RuntimeError("Telemetry error: BadArg")`, a ninth
+key id `SizeMismatchError`, an unknown key id at seal/open time `BadArg`, and a failed
+authentication `HandlerError("crypto open")`.
+
+OS or hardware crypto can be plugged in as Python callables; it takes precedence over software
+keys (a registered C provider still comes first):
+
+```python
+def seal(key_id: int, nonce: bytes, aad: bytes, plaintext: bytes) -> tuple[bytes, bytes]:
+    ...  # return (ciphertext, tag); tag at most CRYPTO_TAG_CAP (32) bytes
+
+def open_(key_id: int, nonce: bytes, aad: bytes, ciphertext: bytes, tag: bytes) -> bytes:
+    ...  # return plaintext; raise to reject
+
+seds.crypto_register_provider(seal, open_)
+seds.crypto_clear_provider()
+```
+
+`crypto_seal` / `crypto_open` run the active source directly, and
+`crypto_issue_managed_credential` / `crypto_verify_managed_credential` handle the compact
+master-signed credentials. A complete example is `python-example/e2e_keys_example.py`; the
+cross-binding wire vectors (`tests/fixtures/cross_binding_vectors.txt`) show the same frames
+decoding in Rust, C and Python. See [binding parity](../binding-parity.md) for every
+Python name next to its Rust and C counterpart.
+
 Key exchange is board/application owned. Run your quantum-resistant asynchronous exchange when
 discovery learns a peer, derive symmetric traffic keys, and have the cryptography provider select those keys by
 `e2e_key_id`. For three boards advertising the same endpoint, use an endpoint/group traffic key so
@@ -192,13 +238,34 @@ Useful controls:
 
 Use `None` for `src_side_id` when controlling locally-originated traffic.
 
+## Packet FEC
+
+Python builds include FEC, on by default: every side starts on `sedsnet.FEC_PARAMS_AUTO`
+(adaptive, sized for the link, repairs off until the measured loss reaches 3 %, sent only to a
+single hop-local peer that decodes them). Change a side with `set_side_fec(side, k, r,
+flush_ms=0, window=0, adaptive=False)`; receiving needs no setting:
+
+```python
+router.set_side_fec(radio, **sedsnet.FEC_PARAMS_RADIO)   # k 2, r 1, 400 ms, adaptive
+router.set_side_fec(rig, **sedsnet.FEC_PARAMS_OFF)       # this side never sends repairs
+router.set_fec_enabled(False)                            # or: no side of this router does
+print(router.fec_side_stats(radio))
+```
+
+Bundle writers call `router.fec_protect_frame(side, bundle)` and `router.fec_flush_side(side)`
+and send the returned repairs. `sedsnet.FecEncoder` / `sedsnet.FecDecoder` are the standalone
+codec. See [Packet-FEC](Packet-FEC).
+
 ## Discovery and reliability
 
 Discovery is always built in:
 
 - routers and relays learn endpoint reachability per side
 - discovery also propagates a transitive router graph, not just flattened endpoint sets
-- normal traffic defaults to adaptive discovered-path load balancing
+- normal traffic goes, frame by frame, on the discovered path with the earliest expected delivery
+  (backlog, rate and latency per side); declare a link with
+  `router.set_side_link_estimate(side_id, rate_bps, latency_us)` and read the estimates from
+  `export_runtime_stats()["sides"][i]["adaptive"]` and `router.export_destination_paths()`
 - reliable traffic still fans out across all known discovered candidates
 - topology changes send an immediate address update and a bounded three-send
   added/changed/removed node delta, while full graph snapshots are reserved for bootstrap and
@@ -346,3 +413,13 @@ do not want time sync for a particular instance. `SEDSNET_TIME_SYNC`, `SEDSNET_D
 those packets manually.
 
 See [Time-Sync](Time-Sync) for protocol details.
+
+## Duplicate suppression (SEDSnet 10)
+
+Every application frame a router originates, best-effort as well as reliable, carries an origin
+(the router's boot epoch and a per-router sequence). Receivers and relays drop every later copy
+of a frame they accepted, whichever path, relay or re-transmission it came from, so a handler
+sees each frame once. `export_runtime_stats()["reliable"]["anti_replay"]` reports the counts
+(`duplicates`, `stale`, `deferred`, `restarts`, `epoch_reuses`, `echoes`, `forgotten`);
+`set_boot_entropy(value)` mixes entropy into the epoch of routers created afterwards (hosts draw
+it from the OS already).

@@ -177,7 +177,39 @@ declares it. Decoding does not infer header presence from receiver schema state.
 
 A zero sequence is never written (the decoder reads an absent field as zero), so an unsequenced
 wrapper is the single byte `REL_WIRE_FLAGS`; an ACK-only frame always carries its ACK. Other bits
-are malformed. `RELIABLE_HEADER_BYTES` (9) remains as the size of the former fixed form.
+are malformed (bit4, SEDSnet 9's "origin present", included: the origin has its own field since
+SEDSnet 10). `RELIABLE_HEADER_BYTES` (9) remains as the size of the former fixed form.
+
+## Origin
+
+Every application frame (every type but the built-in control types 1..=18: reliable receipts,
+time sync, discovery, managed variables, P2P; `TelemetryError`, ID 0, is an application type)
+carries an origin field right after the reliable header (or the per-packet fields when there is
+none) and before the payload. ACK-only frames never carry one. Presence follows from the type ID
+alone, so no flag bit is spent and every node parses it the same way whatever its schema.
+
+```text
+[origin epoch: u16 LE]           // 0: no origin (a frame no router has stamped)
+[origin seq: u16 LE]             // only when the epoch is nonzero; 1..=65535, then 1 again
+```
+
+The origin (`wire_format::ReliableOrigin`, also named `FrameOrigin`) identifies a frame by where
+it was first sent: the originating router's boot epoch and its origin sequence number, one
+counter per router across every type, destination and reliability class. The originating router
+stamps it once (`tx`, `log`, `tx_packed` of its own unsealed frames); hop sequencing,
+retransmits, end-to-end replays, relays, re-sealing, bundles, side-transport templates, FEC
+recovery and multipath copies keep it unchanged, and it is not part of the packet ID. Receivers
+use it for exact duplicate suppression of best-effort and reliable frames alike (see Router
+Details, "Duplicate suppression"). It costs 4 bytes per frame (fixed width, so the many header
+parses on a frame's way read it without decoding varints); a frame an application packs itself
+under another sender's name, or seals before handing it over, carries the 2-byte unstamped form
+and falls back to the packet-ID caches. In a compact bundle a record whose origin has the
+previous record's epoch carries only the zigzag sequence delta (one byte for a source's
+consecutive frames); side-transport COMPACT frames carry the 4 bytes with the payload.
+
+SEDSnet 9 carried the origin in the reliable header of reliable frames only (bit4); SEDSnet 10
+moves it to its own field for every application frame. The formats do not interoperate: update
+every node together.
 
 Reliable control traffic primarily uses built-in internal packet types such as:
 
@@ -203,12 +235,19 @@ side-transport kind. There is no `SDT` magic (SEDSnet 6 spent three bytes on it)
 | `0x60` | FULL | template id and generation, base delta, canonical data, CRC32 |
 | `0x61` | CHUNK | transfer id `u16` LE, ULEB128 position, chunk bytes, CRC32 |
 | `0x62`, `0x63`, `0x66`, `0x67` | BUNDLE | see [Compact bundles](#compact-bundles) |
+| `0x68` | REPAIR | FEC repair: block, k, (r << 4) \| j, 2-byte tags, parity, CRC32; see [Packet-FEC](Packet-FEC#wire-format-sedsnet-90-standard) |
+| `0x69` | PIECE | slice of a REPAIR split to the side's `max_frame_bytes`: block, k, (r << 4) \| j, ULEB128 offset, [body length], slice, CRC32 |
 | `0x70`..`0x73` | COMPACT | template id and generation, timestamp delta, [size], [nonce], payload, CRC32 |
 
 Other values are reserved and rejected. First bytes `0xE0`..`0xFF` are never used by any SEDSnet
 frame: link layers may use them for their own markers (the RR mesh envelope does).
 
 Every SEDSnet frame, of every kind, ends in the CRC32 (little endian) of all its own prior bytes.
+
+FEC repair frames (`0x68`, `0x69`, SEDSnet 9.0) are consumed before side decoding: a receiver
+rebuilds lost frames of the block from them and feeds the rebuilt frames back in. Protected frames
+are unchanged; a build without the `fec` feature drops repairs as unknown kinds. See
+[Packet-FEC](Packet-FEC).
 
 ### Header templates (FULL and COMPACT)
 
@@ -312,6 +351,7 @@ state needed):
 | COMPACT | the whole compact frame | template id + generation must match |
 | CHUNK | the chunk | the reassembled frame is checked again |
 | BUNDLE | the whole bundle | optional per-record CRC32 |
+| REPAIR / PIECE | the repair or piece | every rebuilt frame is checked by its own CRC32 |
 
 A link layer therefore needs no CRC of its own for integrity: it can check SEDSnet's trailer
 instead (the RR mesh envelope's one-byte self-checked form relies on it). SEDSnet frames carry **no length and no sequence number**: the link layer must deliver

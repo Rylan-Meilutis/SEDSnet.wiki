@@ -1,5 +1,70 @@
 # Changelogs
 
+## Version 10.0.1 highlights
+
+- Fix: relays forward a reliable end-to-end retry whose return route was
+  evicted by other traffic since the previous copy. A busy gateway
+  (about 80 or more targeted/reliable frames a second against 32 routes)
+  dropped every retry of such a query; echoes of a retained route stay
+  rate-limited.
+
+## Version 10.0.0 highlights
+
+- Breaking: every application frame, best-effort as well as reliable,
+  carries an origin (the router's boot epoch and a per-router sequence;
+  4 bytes, reliable frames keep their size), so receivers and relays drop
+  every later copy of a frame they accepted: telemetry and urgent commands
+  are delivered once, whichever path, relay or re-transmission they come
+  from. 9.x and 10.0 nodes cannot exchange data frames.
+- Boards call `set_boot_epoch` (`seds_set_boot_epoch`, with a boot counter)
+  or `set_boot_entropy` before creating routers, and size
+  `RX_REPLAY_WINDOW` for the fastest source they hear (256 on leaf boards,
+  default 512, 1024 on a node relaying a 100 frame/s source).
+- Embedded defaults: `MAX_RECENT_RX_IDS` 32, `E2E_RX_SEEN_SLOTS` 8,
+  `RX_REPLAY_PEERS` 12; a new router uses 768 B less heap. Logging,
+  receive and forwarding take 6-10 % fewer instructions than 9.0.0, the
+  image is about 450 B smaller, and the worst-case eviction stack is
+  1.5 KB smaller.
+- `AntiReplayStats` gains `epoch_reuses` and `echoes` (Rust, C JSON,
+  Python).
+
+## Version 9.0.0 highlights
+
+- Breaking: packet FEC joins the wire standard. A side can send repair
+  frames (kinds `0x68`/`0x69`) after each block of frames so the receiver
+  rebuilds lost frames without a retransmission; discovery advertises it
+  with `LINK_CAPABILITY_FEC`. FEC is per side and off by default; turn it
+  on for lossy links (`FecParams::RADIO`). Cargo features `fec` (in
+  `default` and `python`) and `fec-xor` (one XOR repair, smallest); Rust,
+  C and Python APIs and cross-binding wire vectors.
+- Breaking: `SideOptions` gains a `fec` field when `fec` is built, and
+  `AdaptiveLinkStats` gains link-estimate fields; exhaustive struct
+  literals must add them.
+- Redundant paths to one node are scheduled per frame by earliest expected
+  delivery instead of a weighted round robin: light traffic stays on the
+  fastest path, bursts spill onto a slower one only when it delivers no
+  later, urgent frames go on every path, and Ordered streams, replays and
+  failover stay on working paths without duplicates.
+- `path-estimation` (implied by `std`, opt-in on embedded) measures link
+  latency, drain rate, loss and liveness; embedded nodes with two paths
+  enable it and declare their links with `set_side_link_estimate`.
+- Embedded builds without the new features are smaller and use fewer
+  instructions per frame than 8.1.0.
+
+## Version 8.1.0 highlights
+
+- Wire format unchanged; Rust, C and Python API additions only.
+- Python can register, rotate and remove end-to-end encryption keys, install
+  a seal/open provider and seal or open payloads directly; removed and cleared
+  software keys are wiped from memory.
+- The C and Python bindings gain the functions the other bindings already
+  had (see `docs/binding-parity.md`); `sedsnet.pyi` lists every export, and
+  cross-binding wire vectors are checked by the Rust, C and Python tests.
+- Relays, and routers with no handler for a frame's endpoints, forward
+  E2E-sealed frames unchanged without holding the key.
+- Lower RAM and CPU per frame: embedded zstd decoder context shrinks from
+  about 94 KiB to 31 KiB, and frames take fewer allocations and instructions.
+
 ## Version 8.0.0 highlights
 
 - Breaking build change: the `discovery`, `compression` and `cryptography`
